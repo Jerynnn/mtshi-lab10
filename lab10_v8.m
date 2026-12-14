@@ -1,16 +1,13 @@
-%% Лабораторна робота №10, варіант 8. Дідик Богдан, КНШІ-32
-% Класифікація зображень: Keyboard, Microphone, DualSense (замість Webcam)
-% Мережі: модифікована VGG-19 та власна згорткова мережа
 clear; close all; clc;
-rng(8);                                    % фіксуємо випадковість (варіант 8)
-path = fullfile(pwd, 'My_Pict');           % каталог з підкаталогами класів
+rng(8);                                    
+path = fullfile(pwd, 'My_Pict');         
 
 %% 1. Структура VGG-19 (transfer learning)
-vgg = vgg19;                               % попередньо навчена мережа (ImageNet)
+vgg = vgg19;                             
 layers_VGG = vgg.Layers;
 numClasses = 3;
-iFC  = find(strcmp({layers_VGG.Name}, 'fc8'));     % останній повнозв'язний шар
-iOut = find(strcmp({layers_VGG.Name}, 'output'));  % шар класифікації
+iFC  = find(strcmp({layers_VGG.Name}, 'fc8'));     
+iOut = find(strcmp({layers_VGG.Name}, 'output'));  
 layers_VGG(iFC)  = fullyConnectedLayer(numClasses, 'Name', 'fc8_new');
 layers_VGG(iOut) = classificationLayer('Name', 'output_new');
 fprintf('VGG-19: %d шарів, замінено шари %d і %d\n', numel(layers_VGG), iFC, iOut);
@@ -39,7 +36,6 @@ imageSize_VGG = layers_VGG(1).InputSize(1:2);      % 224x224
 imageSize_my  = layers_my(1).InputSize(1:2);       % 227x227
 imds = imageDatastore(path, 'IncludeSubfolders', true, 'LabelSource', 'foldernames');
 disp(countEachLabel(imds));
-% один поділ для обох мереж: 18 навчальних і 32 тестових зображення на клас
 [TrainingImages, TestImages] = splitEachLabel(imds, 18, 'randomize');
 TrainingImages_VGG = copy(TrainingImages); TestImages_VGG = copy(TestImages);
 TrainingImages_my  = copy(TrainingImages); TestImages_my  = copy(TestImages);
@@ -70,7 +66,6 @@ opts_VGG = trainingOptions('sgdm', 'InitialLearnRate', 1e-4, 'MaxEpochs', 10, ..
 tic; [Net_VGG, info_VGG] = trainNetwork(TrainingImages_VGG, layers_VGG, opts_VGG); t_VGG = toc;
 tic; [Net_my, info_my] = trainNetwork(TrainingImages_my,  layers_my,  opts); t_my  = toc;
 
-%% 5. Оцінка якості
 predictedLabels_VGG = classify(Net_VGG, TestImages_VGG);
 accuracy_VGG = mean(predictedLabels_VGG == TestImages_VGG.Labels)
 predictedLabels_my = classify(Net_my, TestImages_my);
@@ -83,7 +78,6 @@ title(sprintf('VGG-19, accuracy = %.2f%%', 100*accuracy_VGG));
 nexttile; confusionchart(TestImages_my.Labels, predictedLabels_my);
 title(sprintf('Власна мережа, accuracy = %.2f%%', 100*accuracy_my));
 
-% графіки ходу навчання (дані trainNetwork: точність і втрати на кожній ітерації)
 figure('Name', 'Training', 'Position', [50 50 900 600]);
 tiledlayout(2,1);
 nexttile; plot(info_VGG.TrainingAccuracy, '-'); hold on; plot(info_my.TrainingAccuracy, '-');
